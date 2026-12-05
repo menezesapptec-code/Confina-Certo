@@ -173,7 +173,7 @@
   VIEWS.sim = () => {
     const S = T.S, lotes = (S.lotes || []).filter(l => (S.animais || []).some(a => a.loteId === l.id));
     const sv = saved();
-    let h = head('Simulação', 'Projete a terminação: pesos, fases, custo, @ produzida e resultado', '<button class="btn sm" data-act="smNova">+ Nova</button>');
+    let h = head('Simulações', 'Projete a terminação: pesos, fases, custo, @ produzida e resultado', '<button class="btn sm" data-act="smNova">+ Nova</button>');
     if (sv.length) h += '<div class="card"><h3>Simulações salvas</h3>' + sv.map(x => {
       const R = calc(Object.assign({}, x, { nSnap: x.n2 || 0 }));
       return '<div data-act="smAbrir" data-id="' + x.id + '" style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer"><span><b>' + esc(x.nome || 'Sem nome') + '</b><span class="note" style="display:block;margin:2px 0 0">' + fmtData(x.upd || '') + ' · ' + (R.fs.length ? fmt(R.dias, 0) + ' dias · ' + fmt(R.pesoFim, 0) + ' kg' : 'incompleta') + '</span></span><b style="white-space:nowrap">' + (R.preco && R.fs.length ? brl(R.resultado) + '/cab' : '') + '</b></div>';
@@ -279,5 +279,5 @@
     }
   });
 
-  T.TITULOS.sim = 'Simulação';
+  T.TITULOS.sim = 'Simulações';
 })();
