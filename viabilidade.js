@@ -1,4 +1,4 @@
-/* ===== Simulações de compra (recria e engorda) — módulo separado do TIP Control =====
+/* ===== Viabilidade de compra (recria e engorda) — módulo separado do TIP Control =====
    Simulação independente: não altera lotes, animais, custos nem cobrança.
    Tudo numa tela, resultado ao vivo. Salvas em  u/{uid}/cfg/op_xxxx  (tipo 'viab'), junto com os dados do módulo operacional. */
 (function(){
@@ -47,7 +47,7 @@ VIEWS.viab=()=>{
   const F=(k,l,o)=>fld('vb-'+k,l,VB[k],o||{}),L=VBS().sort((a,b)=>a.criado<b.criado?1:-1);
   const sec=(t,html)=>'<div class="card"><h3>'+t+'</h3>'+html+'</div>',row=(...a)=>'<div class="cfgrow">'+a.join('')+'</div>';
   const lista=L.length?'<div class="card"><h3>Simulações salvas</h3>'+L.map(s=>{const R=vbCalc(s.v);return '<div class="row" data-act="vbAbrir" data-id="'+s.id+'" style="cursor:pointer"><div class="g"><b>'+esc(s.nome)+'</b><span>'+fmtData(s.criado)+(R?' · '+R.qtd+' animais':'')+'</span></div><div style="text-align:right">'+(R?'<b style="color:'+(R.lucro>=0?'var(--green)':'var(--red)')+'">'+brl(R.lucro)+'</b><br><span class="mut" style="font-size:12px">'+fmt(R.rent,2)+'% no período</span>':'—')+'</div></div>'}).join('')+'</div>':'';
-  return head('Simulações de compra','Simule a compra de animais: custo, receita, lucro e rentabilidade','<div style="display:flex;gap:8px"><button class="btn sm sec" data-act="vbNova">Nova</button><button class="btn sm sec" data-act="vbPdf">PDF</button></div>')
+  return head('Viabilidade de compra','Simule a compra de animais: custo, receita, lucro e rentabilidade','<div style="display:flex;gap:8px"><button class="btn sm sec" data-act="vbNova">Nova</button><button class="btn sm sec" data-act="vbPdf">PDF</button></div>')
   +(VB.id?'<p class="note" style="margin:0 0 6px">Editando uma simulação salva. Toque em Salvar para atualizar ou em Duplicar para criar uma cópia.</p>':'')
   +sec('Identificação',row(F('nome','Nome da simulação',{txt:1,ph:'Ex.: Compra 100 bezerros jan/27'}),F('qtd','Quantidade de animais')))
   +sec('Entrada do animal',row(F('pesoIn','Peso de entrada (kg)'),F('vKg','Valor do kg de compra (R$)'))+row(F('frete','Frete (R$/cabeça)'),F('prot','Protocolo sanitário de chegada (R$/cabeça)'))+row(F('rcIn','RC considerado na chegada (%)'),F('oper','Operacional por cabeça/mês (R$)'))+row(F('dtIn','Data de entrada do rebanho',{type:'date'}),'<div></div>'))
@@ -70,7 +70,7 @@ function vbCarrega(s){VB=Object.assign(VB0(),s.v,{id:s.id});T.render(false);wind
 function vbPdfNome(){return 'viabilidade-'+(VB.nome||'simulacao').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}
 async function vbPdf(){
   vbLeCampos();const R=vbCalc(VB);if(!R)return toast('Preencha os pesos de entrada e saída');toast('Gerando PDF…');
-  const P=await pdfNovo('p','Simulações de compra',(VB.nome||'Simulação')+' · '+fmtData(hoje())+' · '+R.qtd+' animais');if(!P)return;
+  const P=await pdfNovo('p','Viabilidade de compra',(VB.nome||'Simulação')+' · '+fmtData(hoje())+' · '+R.qtd+' animais');if(!P)return;
   const b=x=>brl(x),pc=x=>fmt(x,2)+'%',n=k=>VB[k]||'-';
   P.kvs([[R.lucro>=0?'Lucro por animal':'Prejuízo por animal',b(R.lucro)],['Rentabilidade no período',pc(R.rent)],['Rentabilidade ao mês',pc(R.rentM)]]);
   P.h('Dados de entrada',11);
@@ -93,4 +93,33 @@ Object.assign(ACT,{vbNova:()=>{VB=VB0();T.render(false);window.scrollTo(0,0)},vb
   vbDel:(d,t)=>{if(!t.dataset.arm){t.dataset.arm=1;t.textContent='Toque de novo para confirmar a exclusão';return}T.S.op.docs=VBL().filter(s=>s.id!==VB.id);T.save();VB=VB0();T.render(false);toast('Excluída')}});
 document.addEventListener('input',e=>{const id=e.target.id||'';if(id.startsWith('vb-')&&id!=='vb-res')vbAtualiza()});
 
+
+/* ---------- card "Viabilidade de compra" na barra de cima (ao lado de Simulações) ---------- */
+let vbCAT='',vbCIN='';
+function vbBarra(){
+  const bar=document.getElementById('setor');if(!bar)return;
+  const grid=bar.firstElementChild;if(!grid)return;
+  const links=[...grid.children].filter(a=>a.tagName==='A'&&!a.dataset.viab);if(!links.length)return;
+  let mine=grid.querySelector('a[data-viab]');
+  const ativo=a=>{const c=getComputedStyle(a).backgroundColor;return !!c&&c!=='transparent'&&!/rgba\(\s*0,\s*0,\s*0,\s*0\s*\)/.test(c)};
+  const ini=links.find(a=>!ativo(a))||links[links.length-1],atv=links.find(ativo);
+  if(!mine){
+    mine=document.createElement('a');mine.dataset.viab='1';mine.href='#viab';mine.textContent='Viabilidade de compra';
+    const ref=links.find(a=>a.getAttribute('href')==='#sim')||links[links.length-1];
+    ref.after(mine);
+  }
+  const noViab=location.hash==='#viab';
+  if(atv&&!atv.dataset.viab)vbCAT=atv.style.cssText;if(!ativo(ini))vbCIN=ini.style.cssText;
+  const sIni=vbCIN||ini.style.cssText,sAtv=vbCAT||sIni;
+  /* os cards ficam todos do mesmo tamanho, com letra um pouco menor para caber */
+  const todos=[...grid.children].filter(a=>a.tagName==='A');
+  todos.forEach(a=>{a.style.cssText=(a===mine?(noViab?sAtv:sIni):(noViab&&ativo(a)?sIni:a.style.cssText));});
+  todos.forEach(a=>{a.style.fontSize='12.5px';a.style.padding='9px 3px';a.style.display='flex';a.style.flexDirection='column';a.style.alignItems='center';a.style.justifyContent='center';});
+  if(getComputedStyle(grid).display==='grid')grid.style.gridTemplateColumns='repeat('+todos.length+',1fr)';
+  else todos.forEach(a=>{a.style.flex='1 1 0'});
+}
+let vbRaf=0;
+new MutationObserver(()=>{if(vbRaf)return;vbRaf=requestAnimationFrame(()=>{vbRaf=0;vbBarra()})}).observe(document.body,{childList:true,subtree:true});
+window.addEventListener('hashchange',()=>setTimeout(vbBarra,50));
+vbBarra();
 })();
