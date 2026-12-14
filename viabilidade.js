@@ -97,23 +97,23 @@ document.addEventListener('input',e=>{const id=e.target.id||'';if(id.startsWith(
 /* ---------- card "Viabilidade de compra" na barra de cima (ao lado de Simulações) ---------- */
 let vbCAT='',vbCIN='';
 function vbBarra(){
-  const bar=document.getElementById('setor');if(!bar)return;
-  const grid=bar.firstElementChild;if(!grid)return;
-  const links=[...grid.children].filter(a=>a.tagName==='A'&&!a.dataset.viab);if(!links.length)return;
+  const bar=document.getElementById('setor')||document.body;
+  const todosA=[...bar.querySelectorAll('a')].filter(a=>!a.dataset.viab&&/^#(geral|painel|op|sim)\b/.test(a.getAttribute('href')||''));
+  const ref=todosA.find(a=>a.getAttribute('href')==='#sim')||todosA.find(a=>/^Simula/i.test(a.textContent.trim()));
+  const refF=ref||todosA[todosA.length-1];if(!refF)return;
+  const grid=refF.parentElement;if(!grid)return;
+  const links=[...grid.children].filter(a=>a.tagName==='A'&&!a.dataset.viab);
   let mine=grid.querySelector('a[data-viab]');
   const ativo=a=>{const c=getComputedStyle(a).backgroundColor;return !!c&&c!=='transparent'&&!/rgba\(\s*0,\s*0,\s*0,\s*0\s*\)/.test(c)};
   const ini=links.find(a=>!ativo(a))||links[links.length-1],atv=links.find(ativo);
-  if(!mine){
-    mine=document.createElement('a');mine.dataset.viab='1';mine.href='#viab';mine.textContent='Viabilidade de compra';
-    const ref=links.find(a=>a.getAttribute('href')==='#sim')||links[links.length-1];
-    ref.after(mine);
-  }
+  if(!mine){mine=document.createElement('a');mine.dataset.viab='1';mine.href='#viab';mine.textContent='Viabilidade de compra'}
+  /* posição: logo antes de Simulações (entre Operacional e Simulações) */
+  if(ref){if(ref.previousElementSibling!==mine)ref.before(mine)}else if(refF.nextElementSibling!==mine)refF.after(mine);
   const noViab=location.hash==='#viab';
-  if(atv&&!atv.dataset.viab)vbCAT=atv.style.cssText;if(!ativo(ini))vbCIN=ini.style.cssText;
+  if(atv)vbCAT=atv.style.cssText;if(!ativo(ini))vbCIN=ini.style.cssText;
   const sIni=vbCIN||ini.style.cssText,sAtv=vbCAT||sIni;
-  /* os cards ficam todos do mesmo tamanho, com letra um pouco menor para caber */
   const todos=[...grid.children].filter(a=>a.tagName==='A');
-  todos.forEach(a=>{a.style.cssText=(a===mine?(noViab?sAtv:sIni):(noViab&&ativo(a)?sIni:a.style.cssText));});
+  todos.forEach(a=>{if(a===mine)a.style.cssText=noViab?sAtv:sIni;else if(noViab&&ativo(a))a.style.cssText=sIni;});
   todos.forEach(a=>{a.style.fontSize='12.5px';a.style.padding='9px 3px';a.style.display='flex';a.style.flexDirection='column';a.style.alignItems='center';a.style.justifyContent='center';});
   if(getComputedStyle(grid).display==='grid')grid.style.gridTemplateColumns='repeat('+todos.length+',1fr)';
   else todos.forEach(a=>{a.style.flex='1 1 0'});
