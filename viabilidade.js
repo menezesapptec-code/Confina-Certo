@@ -1,4 +1,4 @@
-/* ===== Viabilidade de compra (recria e engorda) — módulo separado do TIP Control =====
+/* ===== Simulações de compra (recria e engorda) — módulo separado do TIP Control =====
    Simulação independente: não altera lotes, animais, custos nem cobrança.
    Tudo numa tela, resultado ao vivo. Salvas em  u/{uid}/cfg/op_xxxx  (tipo 'viab'), junto com os dados do módulo operacional. */
 (function(){
@@ -47,7 +47,7 @@ VIEWS.viab=()=>{
   const F=(k,l,o)=>fld('vb-'+k,l,VB[k],o||{}),L=VBS().sort((a,b)=>a.criado<b.criado?1:-1);
   const sec=(t,html)=>'<div class="card"><h3>'+t+'</h3>'+html+'</div>',row=(...a)=>'<div class="cfgrow">'+a.join('')+'</div>';
   const lista=L.length?'<div class="card"><h3>Simulações salvas</h3>'+L.map(s=>{const R=vbCalc(s.v);return '<div class="row" data-act="vbAbrir" data-id="'+s.id+'" style="cursor:pointer"><div class="g"><b>'+esc(s.nome)+'</b><span>'+fmtData(s.criado)+(R?' · '+R.qtd+' animais':'')+'</span></div><div style="text-align:right">'+(R?'<b style="color:'+(R.lucro>=0?'var(--green)':'var(--red)')+'">'+brl(R.lucro)+'</b><br><span class="mut" style="font-size:12px">'+fmt(R.rent,2)+'% no período</span>':'—')+'</div></div>'}).join('')+'</div>':'';
-  return head('Viabilidade de compra','Simule a compra de animais: custo, receita, lucro e rentabilidade','<div style="display:flex;gap:8px"><button class="btn sm sec" data-act="vbNova">Nova</button><button class="btn sm sec" data-act="vbPdf">PDF</button></div>')
+  return head('Simulações de compra','Simule a compra de animais: custo, receita, lucro e rentabilidade','<div style="display:flex;gap:8px"><button class="btn sm sec" data-act="vbNova">Nova</button><button class="btn sm sec" data-act="vbPdf">PDF</button></div>')
   +(VB.id?'<p class="note" style="margin:0 0 6px">Editando uma simulação salva. Toque em Salvar para atualizar ou em Duplicar para criar uma cópia.</p>':'')
   +sec('Identificação',row(F('nome','Nome da simulação',{txt:1,ph:'Ex.: Compra 100 bezerros jan/27'}),F('qtd','Quantidade de animais')))
   +sec('Entrada do animal',row(F('pesoIn','Peso de entrada (kg)'),F('vKg','Valor do kg de compra (R$)'))+row(F('frete','Frete (R$/cabeça)'),F('prot','Protocolo sanitário de chegada (R$/cabeça)'))+row(F('rcIn','RC considerado na chegada (%)'),F('oper','Operacional por cabeça/mês (R$)'))+row(F('dtIn','Data de entrada do rebanho',{type:'date'}),'<div></div>'))
@@ -70,7 +70,7 @@ function vbCarrega(s){VB=Object.assign(VB0(),s.v,{id:s.id});T.render(false);wind
 function vbPdfNome(){return 'viabilidade-'+(VB.nome||'simulacao').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}
 async function vbPdf(){
   vbLeCampos();const R=vbCalc(VB);if(!R)return toast('Preencha os pesos de entrada e saída');toast('Gerando PDF…');
-  const P=await pdfNovo('p','Viabilidade de compra',(VB.nome||'Simulação')+' · '+fmtData(hoje())+' · '+R.qtd+' animais');if(!P)return;
+  const P=await pdfNovo('p','Simulações de compra',(VB.nome||'Simulação')+' · '+fmtData(hoje())+' · '+R.qtd+' animais');if(!P)return;
   const b=x=>brl(x),pc=x=>fmt(x,2)+'%',n=k=>VB[k]||'-';
   P.kvs([[R.lucro>=0?'Lucro por animal':'Prejuízo por animal',b(R.lucro)],['Rentabilidade no período',pc(R.rent)],['Rentabilidade ao mês',pc(R.rentM)]]);
   P.h('Dados de entrada',11);
