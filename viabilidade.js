@@ -9,22 +9,39 @@ const {fld,selF,kv,head,esc,brl,fmt,fmtData,hoje,addDias,impNum,uid,toast,pdfNov
 const VBL=()=>{const S=T.S;if(!S.op)S.op={docs:[]};if(!S.op.docs)S.op.docs=[];return S.op.docs};
 const VBS=()=>VBL().filter(x=>x.t==='viab');
 const byId=(L,id)=>L.find(x=>x.id===id);
-const VB0=()=>({id:'',nome:'',qtd:'100',pesoIn:'',vKg:'',frete:'',prot:'',rcIn:'50',oper:'',gmd1:'',dias1:'',vd1:'',cms1:'',pesoOut:'',gmd2:'',vd2:'',cms2:'',rcOut:'54',arroba:'',abate:'',senar:'',acomp:'',dtIn:hoje(),fin:'0',juros:''});
+const VB0=()=>({id:'',nome:'',qtd:'100',pesoIn:'',vKg:'',frete:'',prot:'',comPct:'',rcIn:'50',oper:'',gmd1:'',dias1:'',vd1:'',cms1:'',pesoOut:'',gmd2:'',vd2:'',cms2:'',rcOut:'54',arroba:'',abate:'',senar:'',acomp:'',dtIn:hoje(),fin:'0',juros:''});
 let VB=VB0();
-const VBF=['nome','qtd','pesoIn','vKg','frete','prot','rcIn','oper','gmd1','dias1','vd1','cms1','pesoOut','gmd2','vd2','cms2','rcOut','arroba','abate','senar','acomp','dtIn','fin','juros'];
+const VBF=['nome','qtd','pesoIn','vKg','frete','prot','comPct','rcIn','oper','gmd1','dias1','vd1','cms1','pesoOut','gmd2','vd2','cms2','rcOut','arroba','abate','senar','acomp','dtIn','fin','juros'];
+function vbEntrada(v){
+  const n=k=>impNum(v[k])||0,pIn=n('pesoIn');
+  const base=pIn*n('vKg'),com=base*n('comPct')/100,tot=base+com+n('frete')+n('prot');
+  const arrC=pIn*n('rcIn')/100/15,arrV=pIn/30;
+  return {pIn,base,com,frete:n('frete'),san:n('prot'),tot,kg:pIn>0?tot/pIn:null,arrC,arrV,vArr:arrC>0?tot/arrC:null,vArrV:arrV>0?tot/arrV:null};
+}
 function vbCalc(v){
   const n=k=>impNum(v[k])||0,qtd=Math.max(1,Math.round(n('qtd'))||1);
   const pIn=n('pesoIn'),pOut=n('pesoOut');if(!(pIn>0)||!(pOut>0))return null;
   const dias1=Math.round(n('dias1')),gmd1=n('gmd1'),gmd2=n('gmd2'),p1=pIn+gmd1*dias1;
   const dias2=gmd2>0&&pOut>p1?Math.round((pOut-p1)/gmd2):0,dT=dias1+dias2;
-  const aq=pIn*n('vKg')+n('frete')+n('prot');
+  const E=vbEntrada(v),aq=E.tot;
   const nut1=(pIn+p1)/2*n('cms1')/100*dias1*n('vd1');
   const nut2=dias2>0?(p1+pOut)/2*n('cms2')/100*dias2*n('vd2'):0,nut=nut1+nut2;
   const op=n('oper')*(dT/30),jur=(aq+nut+op)*n('fin')/100*n('juros')/100*(dT/365),des=aq+nut+op+jur;
   const carc=pOut*n('rcOut')/100,arr=carc/15,bruto=arr*n('arroba'),taxas=n('abate')+bruto*n('senar')/100+n('acomp'),liq=bruto-taxas;
   const lucro=liq-des,rent=des>0?lucro/des*100:0,rentM=dT>0?rent/(dT/30):0;
   const ganho=pOut-pIn,carcIn=pIn*n('rcIn')/100,gCarc=carc-carcIn,aProd=gCarc/15;
-  return {qtd,p1,dias1,dias2,dT,aq,nut1,nut2,nut,op,jur,des,carc,arr,bruto,taxas,liq,lucro,rent,rentM,ganho,gCarc,gmdOp:dT>0?ganho/dT:0,rendG:ganho>0?gCarc/ganho*100:0,custoArr:aProd>0?(nut+op)/aProd:null,dtAb:v.dtIn&&dT>0?addDias(v.dtIn,dT):'',p1ok:pOut>p1};
+  return {E,dtMud:v.dtIn?addDias(v.dtIn,dias1):'',qtd,p1,dias1,dias2,dT,aq,nut1,nut2,nut,op,jur,des,carc,arr,bruto,taxas,liq,lucro,rent,rentM,ganho,gCarc,gmdOp:dT>0?ganho/dT:0,rendG:ganho>0?gCarc/ganho*100:0,custoArr:aProd>0?(nut+op)/aProd:null,dtAb:v.dtIn&&dT>0?addDias(v.dtIn,dT):'',p1ok:pOut>p1};
+}
+function vbPaineis(v){
+  const n=k=>impNum(v[k])||0,E=vbEntrada(v),pc=x=>x==null?'—':brl(x),box=(a)=>'<div class="kv">'+a.map(x=>kv(x[0],x[1])).join('')+'</div>';
+  const ent=E.pIn>0?box([['Valor por animal',brl(E.tot)],['Valor do kg',pc(E.kg)],['Valor da @ ('+(n('rcIn')>0?'RC '+fmt(n('rcIn'),1)+'%':'sem RC')+')',pc(E.vArr)]])
+    +'<p class="note" style="margin:6px 0 0">Valor por animal = compra + comissão ('+brl(E.com)+') + frete + sanidade. @ do animal: '+fmt(E.arrC,2)+' @ de carcaça'+(n('rcIn')>0?'':' (informe o RC)')+' · @ viva (peso ÷ 30): '+fmt(E.arrV,2)+'. Valor da @ viva: '+pc(E.vArrV)+'.</p>'
+    :'<p class="note" style="margin:6px 0 0">Informe o peso de entrada para ver o valor por animal, o valor do kg e o valor da @.</p>';
+  const dias1=Math.round(n('dias1')),p1=E.pIn+n('gmd1')*dias1,custo1=(E.pIn+p1)/2*n('cms1')/100*dias1*n('vd1');
+  const f1=E.pIn>0&&dias1>0?box([['Peso ao final do período',fmt(p1,1)+' kg'],['Data da mudança de dieta',v.dtIn?fmtData(addDias(v.dtIn,dias1)):'informe a data de entrada'],['Custo da fase',brl(custo1)]]):'<p class="note" style="margin:6px 0 0">Preencha peso de entrada, GMD e dias de trato.</p>';
+  const pOut=n('pesoOut'),gmd2=n('gmd2'),dias2=gmd2>0&&pOut>p1?Math.round((pOut-p1)/gmd2):0,custo2=dias2>0?(p1+pOut)/2*n('cms2')/100*dias2*n('vd2'):0;
+  const f2=E.pIn>0&&pOut>0?box([['Peso ao final do período',fmt(pOut,1)+' kg'],['Dias de trato (calculado)',dias2+' dias'],['Data prevista de abate',v.dtIn?fmtData(addDias(v.dtIn,dias1+dias2)):'informe a data de entrada'],['Custo da fase',brl(custo2)]]):'<p class="note" style="margin:6px 0 0">Preencha o peso de entrada e o peso final meta.</p>';
+  return {ent,f1,f2};
 }
 function vbLeCampos(){VBF.forEach(k=>{const e=document.getElementById('vb-'+k);if(e)VB[k]=e.value})}
 function vbResHtml(R){
@@ -35,14 +52,14 @@ function vbResHtml(R){
    +'<div class="kv">'+kv('No período',pct(R.rent))+kv('Ao mês',pct(R.rentM))+kv('Dias de operação',R.dT)+'</div>'
    +'<div style="margin-top:10px"><div style="position:relative;height:12px;border-radius:6px;background:linear-gradient(90deg,#c0392b,#e8c33a 50%,#2e8b57)"><div style="position:absolute;left:calc('+pos+'% - 7px);top:-3px;width:14px;height:18px;border-radius:4px;background:#fff;border:2px solid #222"></div></div><div style="display:flex;justify-content:space-between;font-size:11px" class="mut"><span>−30%</span><span>equilíbrio</span><span>+30%</span></div></div>'
    +(R.p1ok?'':'<p class="note" style="margin:8px 0 0">O peso de saída já foi atingido na fase inicial: dias da dieta final = 0.</p>')+'</div>'
-   +tb('Custos (por animal)',[lin('Nutrição (fase 1 + fase 2)',brl(R.nut)),lin('Operacional',brl(R.op)),lin('Aquisição',brl(R.aq)),lin('Juros do financiamento',brl(R.jur)),lin('Desembolso total',brl(R.des),1)])
+   +tb('Custos (por animal)',[lin('Nutrição (fase 1 + fase 2)',brl(R.nut)),lin('Operacional',brl(R.op)),lin('Aquisição (compra + comissão + frete + sanidade)',brl(R.aq)),lin('Juros do financiamento',brl(R.jur)),lin('Desembolso total',brl(R.des),1)])
    +tb('Desempenho zootécnico',[lin('Dias totais',R.dT+' ('+R.dias1+' + '+R.dias2+')'),lin('Ganho de peso vivo',fmt(R.ganho,1)+' kg'),lin('Ganho de carcaça',fmt(R.gCarc,1)+' kg'),lin('GMD da operação',fmt(R.gmdOp,3)+' kg/dia'),lin('Rendimento do ganho',pct(R.rendG)),lin('Custo por @ produzida',R.custoArr==null?'—':brl(R.custoArr))])
    +tb('Receita de venda',[lin('Carcaça',fmt(R.arr,2)+' @ ('+fmt(R.carc,1)+' kg)'),lin('Valor bruto',brl(R.bruto)),lin('Taxas e impostos','− '+brl(R.taxas)),lin('Valor líquido',brl(R.liq),1)])
    +tb('Resultado final (por animal)',[lin('Receita líquida',brl(R.liq)),lin('Desembolso',brl(R.des)),lin(R.lucro>=0?'Lucro':'Prejuízo',brl(R.lucro),1),lin('Rentabilidade no período',pct(R.rent)),lin('Rentabilidade ao mês',pct(R.rentM))])
    +tb('Lote inteiro ('+R.qtd+' animais)',[lin('Desembolso',brl(R.des*R.qtd)),lin('Receita líquida',brl(R.liq*R.qtd)),lin(R.lucro>=0?'Lucro':'Prejuízo',brl(R.lucro*R.qtd),1)])
    +(R.dtAb?'<div class="card"><div class="kv" style="grid-template-columns:1fr">'+kv('Data prevista de abate',fmtData(R.dtAb))+'</div></div>':'');
 }
-function vbAtualiza(){vbLeCampos();const e=document.getElementById('vb-res');if(e)e.innerHTML=vbResHtml(vbCalc(VB))}
+function vbAtualiza(){vbLeCampos();const e=document.getElementById('vb-res');if(e)e.innerHTML=vbResHtml(vbCalc(VB));const P=vbPaineis(VB);[['ent',P.ent],['f1',P.f1],['f2',P.f2]].forEach(([k,h])=>{const x=document.getElementById('vb-o-'+k);if(x)x.innerHTML=h});const c=document.getElementById('vb-comv');if(c)c.textContent=brl(vbEntrada(VB).com)+' por cabeça'}
 VIEWS.viab=()=>{
   const F=(k,l,o)=>fld('vb-'+k,l,VB[k],o||{}),L=VBS().sort((a,b)=>a.criado<b.criado?1:-1);
   const sec=(t,html)=>'<div class="card"><h3>'+t+'</h3>'+html+'</div>',row=(...a)=>'<div class="cfgrow">'+a.join('')+'</div>';
@@ -50,9 +67,9 @@ VIEWS.viab=()=>{
   return head('Viabilidade de compra','Simule a compra de animais: custo, receita, lucro e rentabilidade','<div style="display:flex;gap:8px"><button class="btn sm sec" data-act="vbNova">Nova</button><button class="btn sm sec" data-act="vbPdf">PDF</button></div>')
   +(VB.id?'<p class="note" style="margin:0 0 6px">Editando uma simulação salva. Toque em Salvar para atualizar ou em Duplicar para criar uma cópia.</p>':'')
   +sec('Identificação',row(F('nome','Nome da simulação',{txt:1,ph:'Ex.: Compra 100 bezerros jan/27'}),F('qtd','Quantidade de animais')))
-  +sec('Entrada do animal',row(F('pesoIn','Peso de entrada (kg)'),F('vKg','Valor do kg de compra (R$)'))+row(F('frete','Frete (R$/cabeça)'),F('prot','Protocolo sanitário de chegada (R$/cabeça)'))+row(F('rcIn','RC considerado na chegada (%)'),F('oper','Operacional por cabeça/mês (R$)'))+row(F('dtIn','Data de entrada do rebanho',{type:'date'}),'<div></div>'))
-  +sec('Dieta inicial',row(F('gmd1','GMD (kg/dia)'),F('dias1','Dias de trato'))+row(F('vd1','Valor do kg da dieta (R$)'),F('cms1','Consumo esperado (CMS, % do peso vivo)')))
-  +sec('Dieta final',row(F('pesoOut','Peso vivo de saída (kg)'),F('gmd2','GMD (kg/dia)'))+row(F('vd2','Valor do kg da dieta (R$)'),F('cms2','Consumo esperado (CMS, % do peso vivo)'))+'<p class="note" style="margin:4px 0 0">Os dias de trato desta fase o sistema calcula sozinho.</p>')
+  +sec('Entrada do animal',row(F('pesoIn','Peso de entrada (kg)'),F('vKg','Valor do kg na compra (R$)'))+row(F('comPct','Comissão (% sobre o valor do animal)'),'<div><label>Comissão em R$/cab.</label><div id="vb-comv" class="num" style="padding:11px 2px">'+brl(vbEntrada(VB).com)+' por cabeça</div></div>')+row(F('frete','Frete por cabeça (R$)'),F('prot','Sanidade por cabeça (R$)'))+row(F('rcIn','RC na chegada (% de carcaça → @ do animal)'),F('oper','Operacional por cabeça/mês (R$)'))+row(F('dtIn','Data de entrada',{type:'date'}),'<div></div>')+'<div id="vb-o-ent">'+vbPaineis(VB).ent+'</div>')
+  +sec('Dieta inicial',row(F('gmd1','GMD meta (kg/dia)'),F('dias1','Dias de trato'))+row(F('vd1','Valor do kg da dieta (R$)'),F('cms1','Consumo esperado (CMS, % do peso vivo)'))+'<div id="vb-o-f1">'+vbPaineis(VB).f1+'</div>')
+  +sec('Dieta final',row(F('pesoOut','Peso final meta (kg)'),F('gmd2','GMD meta (kg/dia)'))+row(F('vd2','Valor do kg da dieta (R$)'),F('cms2','Consumo esperado (CMS, % do peso vivo)'))+'<p class="note" style="margin:4px 0 0">Começa onde a dieta inicial terminou. Os dias de trato desta fase o sistema calcula sozinho.</p><div id="vb-o-f2">'+vbPaineis(VB).f2+'</div>')
   +sec('Saída / venda',row(F('rcOut','RC de saída (%)'),F('arroba','Valor da arroba na venda (R$)'))+row(F('abate','Taxa de abate (R$/cabeça)'),F('senar','Senar + Funrural (% sobre o bruto)'))+row(F('acomp','Acompanhamento de abate (R$/cabeça)'),'<div></div>'))
   +sec('Financiamento',row(F('fin','% da operação financiada (0 = capital próprio)'),F('juros','Taxa de juros (% a.a.)')))
   +'<div id="vb-res">'+vbResHtml(vbCalc(VB))+'</div>'
@@ -74,9 +91,9 @@ async function vbPdf(){
   const b=x=>brl(x),pc=x=>fmt(x,2)+'%',n=k=>VB[k]||'-';
   P.kvs([[R.lucro>=0?'Lucro por animal':'Prejuízo por animal',b(R.lucro)],['Rentabilidade no período',pc(R.rent)],['Rentabilidade ao mês',pc(R.rentM)]]);
   P.h('Dados de entrada',11);
-  P.tab(['Item','Valor','Item','Valor'],[['Peso de entrada',n('pesoIn')+' kg','Valor do kg de compra',n('vKg')],['Frete (R$/cab.)',n('frete'),'Protocolo (R$/cab.)',n('prot')],['RC na chegada',n('rcIn')+'%','Operacional/cab./mês',n('oper')],['Data de entrada',VB.dtIn?fmtData(VB.dtIn):'-','Financiado / juros a.a.',n('fin')+'% / '+n('juros')+'%']],[42,38,42,38],['l','r','l','r']);
+  P.tab(['Item','Valor','Item','Valor'],[['Peso de entrada',n('pesoIn')+' kg','Valor do kg de compra',n('vKg')],['Frete (R$/cab.)',n('frete'),'Sanidade (R$/cab.)',n('prot')],['Comissão',n('comPct')+'% ('+b(R.E.com)+')','Valor por animal / kg / @',b(R.E.tot)+' / '+(R.E.kg==null?'-':b(R.E.kg))+' / '+(R.E.vArr==null?'-':b(R.E.vArr))],['RC na chegada',n('rcIn')+'%','Operacional/cab./mês',n('oper')],['Data de entrada',VB.dtIn?fmtData(VB.dtIn):'-','Financiado / juros a.a.',n('fin')+'% / '+n('juros')+'%']],[42,38,42,38],['l','r','l','r']);
   P.h('Dietas',11);
-  P.tab(['Fase','GMD (kg/dia)','Dias','R$/kg dieta','CMS (% PV)'],[['Inicial',n('gmd1'),String(R.dias1),n('vd1'),n('cms1')],['Final (até '+n('pesoOut')+' kg)',n('gmd2'),String(R.dias2)+' (calculado)',n('vd2'),n('cms2')]],[50,30,36,30,30],['l','r','r','r','r']);
+  P.tab(['Fase','GMD meta','Dias','R$/kg dieta','CMS % PV','Peso ao final','Custo da fase'],[['Inicial',n('gmd1'),String(R.dias1),n('vd1'),n('cms1'),fmt(R.p1,1)+' kg',b(R.nut1)],['Final',n('gmd2'),R.dias2+' (calc.)',n('vd2'),n('cms2'),n('pesoOut')+' kg',b(R.nut2)]],[24,22,24,26,22,32,30],['l','r','r','r','r','r','r']);
   P.h('Saída / venda',11);
   P.tab(['Item','Valor','Item','Valor'],[['RC de saída',n('rcOut')+'%','Valor da @',n('arroba')],['Taxa de abate (R$/cab.)',n('abate'),'Senar + Funrural',n('senar')+'%'],['Acompanhamento (R$/cab.)',n('acomp'),'Data prevista de abate',R.dtAb?fmtData(R.dtAb):'-']],[48,32,48,32],['l','r','l','r']);
   const T=(t,rows)=>{P.h(t,11);P.tab(['Item','Valor'],rows,[100,60],['l','r'])};
