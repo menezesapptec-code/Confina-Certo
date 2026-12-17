@@ -994,12 +994,17 @@ function ltIndCard(id){
    +'<label for="lt-ib">Brinco</label><input id="lt-ib" type="text" inputmode="text" autocomplete="off" placeholder="Número do brinco">'
    +'<div id="lt-ir" style="margin:6px 0"></div>'
    +'<div class="cfgrow">'+selF('lt-it','Para o lote',L.map(x=>[x.id,x.nome+(area(x.areaId)?' · '+area(x.areaId).nome:'')]),L.some(x=>x.id===id)?id:'','Selecione…')+fld('lt-id','Data da troca',hoje(),{type:'date'})+'</div>'
-   +'<button type="button" class="btn block" data-act="lotTransfAni" data-id="'+id+'">Transferir animal</button></div>';
+   +'<button type="button" class="btn block" data-act="lotTransfAni" data-id="'+id+'">Transferir animal</button><div id="lt-msg" class="note" style="margin:8px 0 0;display:none"></div></div>';
 }
 function ltIndShow(a){
   LTI.sel=a.id;const l=byId(S.lotes,a.loteId),u=ultimoPeso(a)||pontosPeso(a).pop();
-  $('#lt-ir').innerHTML='<div class="card" style="margin:0;padding:10px;border-left:5px solid var(--g2,#237a3f)"><b style="font-size:17px">'+esc(a.brinco)+'</b> <span class="mut">'+esc(a.cat||catSugerida(a.sexo,idadeMeses(a.nasc))||'')+'</span><br>Lote atual: <b>'+esc(l?l.nome:'sem lote')+'</b> · Último peso: <b>'+(u?fmt(u.kg,1)+' kg</b> em '+fmtData(u.d):'—</b>')+'</div>';
+  $('#lt-ir').innerHTML='<div class="card" style="margin:0;padding:10px;border-left:5px solid var(--g2,#237a3f)"><b style="font-size:17px">'+esc(a.brinco)+'</b> <span class="mut">'+esc(a.cat||catSugerida(a.sexo,idadeMeses(a.nasc))||'')+'</span><br>Lote atual: <b>'+esc(l?l.nome:'sem lote')+'</b> · Último peso: <b>'+(u?fmt(u.kg,1)+' kg</b> em '+fmtData(u.d):'—</b>')+ltHist(a)+'</div>';
 }
+function ltHist(a){
+  const M=(a.mov||[]).slice().sort((x,y)=>x.d<y.d?-1:1);if(M.length<2)return '';
+  return '<br><span class="mut" style="font-size:12px">Histórico: '+M.map(m=>{const l=byId(S.lotes,m.loteId);return esc(l?l.nome:'sem lote')+' (desde '+fmtData(m.d)+')'}).join(' → ')+'</span>';
+}
+function ltMsg(t){const e=$('#lt-msg');if(e){e.style.display='block';e.textContent=t}toast(t)}
 function ltIndBusca(){
   const q=($('#lt-ib').value||'').trim().toLowerCase(),box=$('#lt-ir');LTI.sel='';if(!box)return;
   if(!q){box.innerHTML='';return}
@@ -1340,7 +1345,11 @@ const ACT={
     const a=byId(S.animais,LTI.sel),dest=byId(S.lotes,$('#lt-it')?$('#lt-it').value:''),dt=$('#lt-id')?$('#lt-id').value:'';
     if(!a)return toast('Digite o brinco e escolha o animal');if(!dest)return toast('Escolha o lote de destino');if(!dt)return toast('Informe a data');if(dt>hoje())return toast('A data não pode ser no futuro');
     if(a.loteId===dest.id)return toast('O animal já está nesse lote');
-    if(!moverAnimal(a,dest.id,dt,dt<hoje()))return toast('Nada mudou para esse animal nessa data');
+    if(!moverAnimal(a,dest.id,dt,dt<hoje())){
+      const M=(a.mov||[]).slice().sort((x,y)=>x.d<y.d?-1:1),apos=M.filter(m=>m.d>dt),la=byId(S.lotes,a.loteId);
+      if(apos.length)return ltMsg('Em '+fmtData(dt)+' o animal '+a.brinco+' já estava em '+dest.nome+' e depois foi para '+(la?la.nome:'outro lote')+' em '+fmtData(apos[0].d)+'. Para colocá-lo em '+dest.nome+' agora, use a data de hoje.');
+      return ltMsg('O animal '+a.brinco+' já estava em '+dest.nome+' em '+fmtData(dt)+'. Nada para mudar nessa data.');
+    }
     save();closeModal();render(false);toast('Animal '+a.brinco+' transferido para '+dest.nome+' em '+fmtData(dt));mLote(d.id);
   },
   lotTransf:(d,t)=>{
