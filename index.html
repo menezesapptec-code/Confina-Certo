@@ -4150,15 +4150,18 @@ function cocReal(ar){
   const A=ALLA().filter(a=>((a.loteId&&ids.has(a.loteId))||(a.mov||[]).some(m=>ids.has(m.loteId))));
   const P=new Map(A.map(a=>[a.id,pontosPeso(a)]));
   IV.forEach(v=>{
-    let w=0,n=0,esp=0;
-    for(let k=0;k<v.dias;k++){const d=addDias(v.d0,k);
-      A.forEach(a=>{const lid=loteDoAnimalEm(a,d);if(lid&&ids.has(lid)){const l=byId(S.lotes,lid),p=pesoEm(a,d,P.get(a.id))||0;w+=p;n++;esp+=p*((num(l.cons)/100)||0)}})}
+    let w=0,n=0,esp=0,vz=0;
+    for(let k=0;k<v.dias;k++){const d=addDias(v.d0,k);let nd=0;
+      A.forEach(a=>{const lid=loteDoAnimalEm(a,d);if(lid&&ids.has(lid)){nd++;const l=byId(S.lotes,lid),p=pesoEm(a,d,P.get(a.id))||0;w+=p;n++;esp+=p*((num(l.cons)/100)||0)}});if(!nd)vz++}
+    v.vazio=vz>Math.max(2,v.dias*0.1);
     v.peso=w/v.dias;v.cab=n/v.dias;v.espKg=esp/v.dias;
     v.kgDia=Math.max(0,v.ini-v.sobra)/v.dias;
     v.pct=v.peso>0?v.kgDia/v.peso*100:0;v.espPct=v.peso>0?v.espKg/v.peso*100:0;
     v.rel=v.espPct>0?v.pct/v.espPct-1:0;
   });
-  return {G,IV,ultimo:G[G.length-1]};
+  /* intervalo em que o pasto ficou sem animais não mede consumo (a média de cabeças e o kg/dia saem diluídos): fica de fora */
+  const IVok=IV.filter(v=>!v.vazio);
+  return {G,IV:IVok,pulou:IV.length-IVok.length,ultimo:G[G.length-1]};
 }
 /* Consumo real mostrado: junta os períodos seguidos SEM sobra informada (até 15 dias), porque tratos espaçados
    deixam sobra no cocho; só dividir cada trato isolado dá picos falsos. Uma sobra informada fecha o bloco. */
@@ -4182,19 +4185,19 @@ function cardConsumoReal(){
   if(!R.length)return '';
   const hj=hoje();
   const linhas=R.map(({ar,r})=>{
-    const ag=cocAgrega(r,hj),antigo=!!(ag&&ag.antigo),v=antigo?null:ag,desde=diffDias(r.ultimo.d,hj);
+    const ag=cocAgrega(r,hj),pul=!!(r.pulou&&(!ag||ag.antigo)),antigo=!pul&&!!(ag&&ag.antigo),v=(antigo||pul)?null:ag,desde=diffDias(r.ultimo.d,hj);
     const lt=S.lotes.filter(l=>l.areaId===ar.id&&lotePresente(l)).map(l=>l.nome).join(', ');
     let cel,cls='mut',txt='Sem intervalo ainda';
     if(v){const rel=v.rel;cls=Math.abs(rel)<=.10?'ok':'warn';txt=Math.abs(rel)<=.10?'Dentro do esperado':rel>0?'Acima do esperado':'Abaixo do esperado';if(v.sobra>v.ini){cls='bad';txt='Sobra maior que o trato'}}
-    const nAn=sum(S.lotes.filter(l=>l.areaId===ar.id&&lotePresente(l)),l=>loteQtd(l));const dica=antigo?'Sem trato de ração nos últimos 15 dias (último trato em '+fmtData(r.ultimo.d)+'). Animais no pasto agora: '+fmt(nAn)+'. Lance o trato ou informe a sobra para ver o consumo.':!v?'Só 1 trato lançado. Quando houver o próximo trato (ou uma sobra informada), aparece o consumo.':(v.aberto?'':(desde>0?'Último trato há '+desde+' dia(s). Informe a sobra para ver o consumo desde então.':''));
+    const nAn=sum(S.lotes.filter(l=>l.areaId===ar.id&&lotePresente(l)),l=>loteQtd(l));const dica=pul?'O pasto ficou sem animais entre um trato e outro, então o consumo desse período não é calculado. Ele volta a aparecer a partir do próximo trato (ou de uma sobra informada). Animais no pasto agora: '+fmt(nAn)+'.':antigo?'Sem trato de ração nos últimos 15 dias (último trato em '+fmtData(r.ultimo.d)+'). Animais no pasto agora: '+fmt(nAn)+'. Lance o trato ou informe a sobra para ver o consumo.':!v?(r.pulou?'O pasto ficou sem animais entre um trato e outro, então o consumo desse período não é calculado. Ele volta a aparecer a partir do próximo trato (ou de uma sobra informada). Animais no pasto agora: '+fmt(nAn)+'.':'Só 1 trato lançado. Quando houver o próximo trato (ou uma sobra informada), aparece o consumo.'):(v.aberto?'':(desde>0?'Último trato há '+desde+' dia(s). Informe a sobra para ver o consumo desde então.':''));
     return '<tr><td><b>'+esc(ar.nome)+'</b><br><span class="mut" style="font-size:12px">'+esc(lt)+'</span></td>'
-     +(v?'<td>'+fmtData(v.d0)+' a '+fmtData(v.d1)+'<br><span class="mut" style="font-size:12px">'+v.dias+' dia(s) · '+(v.informada?'sobra '+fmt(v.sobra)+' kg':'sem sobra informada')+(v.juntou?' · '+v.juntou+' tratos somados':'')+'</span></td><td>'+fmt(v.cab)+'<br><span class="mut" style="font-size:12px">'+fmt(v.peso/1000,1)+' t vivas</span></td><td><b>'+fmt(v.kgDia)+'</b> kg/dia<br><span class="mut" style="font-size:12px">esperado '+fmt(v.espKg)+'</span></td><td><b>'+fmt(v.pct,2)+'%</b><br><span class="mut" style="font-size:12px">esperado '+fmt(v.espPct,2)+'%</span></td><td><span class="b '+cls+'">'+txt+'</span></td>'
+     +(v?'<td>'+fmtData(v.d0)+' a '+fmtData(v.d1)+'<br><span class="mut" style="font-size:12px">'+v.dias+' dia(s) · '+(v.informada?'sobra '+fmt(v.sobra)+' kg':'sem sobra informada')+(v.juntou?' · '+v.juntou+' tratos somados':'')+'</span></td><td>'+fmt(v.cab)+'<br><span class="mut" style="font-size:12px">'+fmt(v.peso/1000,1)+' t vivas'+(Math.round(v.cab)!==nAn?' · hoje: '+fmt(nAn)+' cab':'')+'</span></td><td><b>'+fmt(v.kgDia)+'</b> kg/dia<br><span class="mut" style="font-size:12px">esperado '+fmt(v.espKg)+'</span></td><td><b>'+fmt(v.pct,2)+'%</b><br><span class="mut" style="font-size:12px">esperado '+fmt(v.espPct,2)+'%</span></td><td><span class="b '+cls+'">'+txt+'</span></td>'
       :'<td colspan="5" class="mut">'+dica+'</td>')
      +'<td><button class="btn sm sec" data-act="sobraNova" data-id="'+ar.id+'">Informar sobra</button></td></tr>'
      +(v&&dica?'<tr><td colspan="7" class="mut" style="font-size:12px;padding-top:0">'+dica+'</td></tr>':'');
   }).join('');
   return '<div class="card" style="margin-top:12px"><h3>Consumo real do cocho</h3>'
-   +'<div class="scroll"><table><tr><th>Pasto / lotes</th><th>Período</th><th>Cab · peso</th><th>Consumo</th><th>% do peso vivo</th><th>Leitura</th><th></th></tr>'+linhas+'</table></div>'
+   +'<div class="scroll"><table><tr><th>Pasto / lotes</th><th>Período</th><th>Cab (média do período) · peso</th><th>Consumo</th><th>% do peso vivo</th><th>Leitura</th><th></th></tr>'+linhas+'</table></div>'
    +'<p class="note" style="margin:8px 0 0">Cada trato vale até o próximo. Sem sobra informada, o sistema considera o cocho zerado. Se sobrou ração, toque em <b>Informar sobra</b> e digite os kg que havia no cocho antes do novo trato. O % é o consumo por dia dividido pelo peso vivo do lote, e é comparado com o % do peso vivo previsto no lote.</p>'
    +'<p class="note" style="margin:6px 0 0"><b>Acima do esperado</b>: pode ter sobra não informada, animais mais pesados do que o estimado, ou consumo maior de verdade. <b>Abaixo</b>: animais mais leves, ração que sobrou ou trato sem lançar.</p></div>';
 }
