@@ -3209,12 +3209,12 @@ document.addEventListener('change',e=>{if(e.target.id==='hf-f'){fHistF=e.target.
 /* ===== Venda: pesagem no curral, aguardando frigorífico, carcaça e valor, relatório =====
    O animal vendido sai de S.animais (contagens, consumo, sanidade, peso da fazenda) e vai para S.vend.
    Continua gravado na mesma coleção 'animais' (campo venda) e entra no histórico de custo até a data da venda. */
-let fVd={tipo:'abate',tab:'pesar',lote:'',d:hoje(),frig:'',rel:'',tot:''};
+let fVd={tipo:'abate',tab:'pesar',lote:'',d:hoje(),dT:false,frig:'',rel:'',tot:''};
 let VL=[];
 /* rascunho do embarque (animais já pesados, data, frigorífico, tipo) fica guardado neste aparelho: dá para fechar o app e continuar depois */
 const VKEY=KEY+'.vendaRasc';
 function vdSalvaR(){try{localStorage.setItem(VKEY,JSON.stringify({VL,d:fVd.d,frig:fVd.frig,tipo:fVd.tipo}))}catch(e){}}
-(function(){try{const o=JSON.parse(localStorage.getItem(VKEY)||'null');if(o){VL=Array.isArray(o.VL)?o.VL:[];if(o.d&&VL.length)fVd.d=o.d;fVd.frig=o.frig||'';if(o.tipo)fVd.tipo=o.tipo}}catch(e){}})();
+(function(){try{const o=JSON.parse(localStorage.getItem(VKEY)||'null');if(o){VL=Array.isArray(o.VL)?o.VL:[];if(o.d&&VL.length){fVd.d=o.d;fVd.dT=true}fVd.frig=o.frig||'';if(o.tipo)fVd.tipo=o.tipo}}catch(e){}})();
 const vdPesoIn=a=>{const u=ultimoPeso(a);return u?num(u.kg):num(a.pesoIn)};
 const vdGrupos=st=>{
   const g=new Map();
@@ -3277,6 +3277,7 @@ VIEWS.venda=()=>{
   return h+chips+vdPesar();
 };
 function vdPesar(){
+  if(!fVd.dT)fVd.d=hoje(); /* app aberto há dias: a data da saída acompanha o dia de hoje, a não ser que a pessoa tenha escolhido outra */
   setTimeout(vdSoma,0);
   if(!S.animais.length)return '<div class="card empty">Nenhum animal na fazenda para vender.</div>';
   const L=VL.slice().reverse().map(x=>{const a=byId(S.animais,x.id);if(!a)return '';const l=byId(S.lotes,a.loteId);
@@ -3317,6 +3318,7 @@ function vdAdd(){
   const n=$('#vb-n');if(n)n.focus();toast('Brinco '+a.brinco+': '+fmt(kg,1)+' kg');
 }
 function vdPre(){
+  if(!fVd.dT)fVd.d=hoje();
   const L=VL.map(x=>({a:byId(S.animais,x.id),kg:x.kg})).filter(x=>x.a);
   if(!L.length)return toast('Pese pelo menos um animal');
   if(!fVd.d)return toast('Informe a data da saída');
@@ -3332,7 +3334,7 @@ function vdGo(){
   const t=sum(L,x=>x.kg),d=fVd.d,fr=fVd.frig,nomes=[...new Set(L.map(x=>{const l=byId(S.lotes,x.a.loteId);return l?l.nome:'sem lote'}))];
   const itens=L.slice().sort((x,y)=>ordNum(x.a,y.a));
   const vv=fVd.tipo==='vivo'&&$('#vd-vv')?(impNum($('#vd-vv').value)||0):0;
-  vender(L,d,fr,fVd.tipo,vv);VL=[];fVd.d=hoje();vdSalvaR();
+  vender(L,d,fr,fVd.tipo,vv);VL=[];fVd.d=hoje();fVd.dT=false;vdSalvaR();
   sheet('<h2>Relatório de embarque</h2><div class="kv">'+kv('Animais',L.length)+kv('Peso médio',fmt(t/L.length,1)+' kg')+kv('Peso total',fmt(t,0)+' kg')+'</div>'
    +'<p class="note" style="margin:8px 0">Saída '+fmtData(d)+(fr?' · '+esc(fr):'')+' · '+esc(nomes.join(', '))+'</p>'
    +'<div class="scroll"><table><tr><th>Brinco</th><th>Peso (kg)</th></tr>'+itens.map(x=>'<tr><td>'+esc(x.a.brinco)+'</td><td>'+fmt(x.kg,1)+'</td></tr>').join('')+'</table></div>'
@@ -3361,7 +3363,15 @@ function vdDataOk(rid){
     const kg=num(a.venda.pesoFaz);
     a.pes=(a.pes||[]).filter(p=>!(p.d===nd&&p.d!==d0));
     (a.pes||[]).forEach(p=>{if(p.d===d0&&num(p.kg)===kg)p.d=nd});
-    (a.mov||[]).forEach(m=>{if(m.d===d0&&!m.loteId)m.d=nd});
+    /* histórico de lotes: as trocas guardadas depois da saída antiga voltam se forem até a data nova; se a data nova é anterior, as trocas posteriores a ela saem do histórico (para o desfazer) */
+    const dep=a.venda.movDep||[],sai=(a.mov||[]).filter(m=>!(m.d===d0&&!m.loteId)),ord=(x,y)=>x.d<y.d?-1:x.d>y.d?1:0;
+    let volta=[],resto=[];
+    if(nd>d0){volta=dep.filter(m=>m.d<nd);resto=dep.filter(m=>m.d>=nd);a.mov=sai.concat(volta)}
+    else{resto=sai.filter(m=>m.d>nd).concat(dep);a.mov=sai.filter(m=>m.d<=nd)}
+    a.mov.push({d:nd,loteId:''});a.mov.sort(ord);
+    if(resto.length)a.venda.movDep=resto.sort(ord);else delete a.venda.movDep;
+    const lo=loteDoAnimalEm(a,addDias(nd,-1))||loteDoAnimalEm(a,nd);
+    if(lo){const l=byId(S.lotes,lo);a.venda.loteId=lo;a.venda.loteNome=l?l.nome:a.venda.loteNome}
     a.venda.d=nd;if(a.venda.dc===d0)a.venda.dc=nd;
   });
   save();closeModal();render(false);toast('Data da saída: '+fmtData(nd));
@@ -3503,7 +3513,7 @@ document.addEventListener('input',e=>{
   const t=e.target,id=t.id||'';
   if(id==='vb-n')vdInfo();
   else if(id==='vd-frig'){fVd.frig=t.value;vdSalvaR()}
-  else if(id==='vd-d'){fVd.d=t.value;vdSalvaR()}
+  else if(id==='vd-d'){fVd.d=t.value;fVd.dT=true;vdSalvaR()}
   else if(id==='cc-tot'||id==='cc-val'||id==='cc-arr'||(t.classList&&t.classList.contains('cc')))ccInfo();
 });
 document.addEventListener('change',e=>{if(e.target.id==='vd-tipo'){fVd.tipo=e.target.value;vdSalvaR();render(false)}});
